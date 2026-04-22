@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>수박 퐁당</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=SUIT:wght@400;500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">DROP · MERGE · SURVIVE</p>
+          <h1>수박 퐁당</h1>
+          <p class="hero-text">
+            같은 과일을 부딪혀 더 큰 과일로 합치세요. 마지막엔 수박까지 만들면
+            대성공입니다.
+          </p>
+        </div>
+        <div class="hero-panel">
+          <div class="stat-card">
+            <span>점수</span>
+            <strong id="score">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>최고 점수</span>
+            <strong id="best-score">0</strong>
+          </div>
+          <div class="next-fruit-card">
+            <span>다음 과일</span>
+            <div id="next-fruit-preview" class="next-fruit-preview"></div>
+            <p id="next-fruit-name">체리</p>
+          </div>
+          <div class="difficulty-card">
+            <span>난이도</span>
+            <div class="difficulty-buttons">
+              <button class="difficulty-button active" data-difficulty="easy">편안하게</button>
+              <button class="difficulty-button" data-difficulty="normal">기본</button>
+              <button class="difficulty-button" data-difficulty="hard">빡세게</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="game-layout">
+        <section class="game-panel">
+          <div class="game-topbar">
+            <div class="topbar-left">
+              <span class="badge">마우스 이동 / 터치 드래그</span>
+              <span class="badge badge-warning">클릭 또는 탭으로 드롭</span>
+              <span class="badge">A / D 또는 ← / → 이동</span>
+              <span class="badge">Space 드롭 · P 일시정지</span>
+            </div>
+            <div class="topbar-actions">
+              <button id="pause-button" class="control-button">일시정지</button>
+              <button id="sound-button" class="control-button active">효과음 ON</button>
+              <button id="restart-button" class="restart-button">다시 시작</button>
+            </div>
+          </div>
+
+          <div class="game-stage">
+            <canvas id="game-canvas" width="420" height="720"></canvas>
+            <div class="warning-line">
+              <span>위험선</span>
+            </div>
+            <div id="game-over-overlay" class="overlay hidden">
+              <div class="overlay-card">
+                <p class="overlay-label">GAME OVER</p>
+                <h2>과일 상자가 가득 찼어요</h2>
+                <p id="final-score">최종 점수 0점</p>
+                <button id="overlay-restart-button" class="restart-button">
+                  한 판 더 하기
+                </button>
+              </div>
+            </div>
+            <div id="start-overlay" class="overlay">
+              <div class="overlay-card overlay-card-start">
+                <p class="overlay-label overlay-label-start">READY TO DROP</p>
+                <h2>수박 퐁당 시작</h2>
+                <p>
+                  난이도를 고르고 첫 과일을 떨어뜨려 보세요. 같은 과일끼리 붙이면
+                  점점 더 커집니다.
+                </p>
+                <button id="start-button" class="restart-button">게임 시작</button>
+              </div>
+            </div>
+            <div id="pause-overlay" class="overlay hidden">
+              <div class="overlay-card">
+                <p class="overlay-label overlay-label-start">PAUSED</p>
+                <h2>잠깐 쉬는 중</h2>
+                <p>다시 시작 버튼이나 `P` 키로 바로 이어서 플레이할 수 있어요.</p>
+                <button id="resume-button" class="restart-button">계속하기</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="info-panel">
+          <div class="info-card">
+            <h2>플레이 방법</h2>
+            <p>같은 단계의 과일 두 개가 닿으면 더 큰 과일 하나로 합쳐집니다.</p>
+            <p>과일이 위험선 위에 오래 머물면 게임이 끝납니다.</p>
+          </div>
+
+          <div class="info-card">
+            <h2>합체 순서</h2>
+            <ol id="fruit-chain" class="fruit-chain"></ol>
+          </div>
+
+          <div class="info-card">
+            <h2>오늘의 로컬 랭킹</h2>
+            <ol id="ranking-list" class="ranking-list"></ol>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
