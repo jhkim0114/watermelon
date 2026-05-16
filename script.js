@@ -72,10 +72,27 @@ const FRUITS = [
 const DROP_DANGER_GRACE_MS = 900;
 const MERGE_DANGER_GRACE_MS = 220;
 
+function safeStorageGet(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 let fruits = [];
 let particles = [];
 let score = 0;
-let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+let bestScore = Number(safeStorageGet(STORAGE_KEY) || 0);
 let nextFruitLevel = randomSpawnLevel();
 let pointerX = FIELD.width / 2;
 let lastDropAt = 0;
@@ -146,7 +163,7 @@ function syncHud() {
 
 function getRankings() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(RANKING_KEY) || "[]");
+    const parsed = JSON.parse(safeStorageGet(RANKING_KEY) || "[]");
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -180,7 +197,7 @@ function saveRankingEntry() {
   });
 
   rankings.sort((a, b) => b.score - a.score);
-  localStorage.setItem(RANKING_KEY, JSON.stringify(rankings.slice(0, 5)));
+  safeStorageSet(RANKING_KEY, JSON.stringify(rankings.slice(0, 5)));
   renderRankings();
 }
 
@@ -271,7 +288,7 @@ function endGame() {
 function saveBestScore() {
   if (score > bestScore) {
     bestScore = score;
-    localStorage.setItem(STORAGE_KEY, String(bestScore));
+    safeStorageSet(STORAGE_KEY, String(bestScore));
   }
 }
 
@@ -462,50 +479,350 @@ function drawBackground() {
   }
 }
 
+function createFruitGradient(radius, accent, color, x = 0, y = 0) {
+  const body = ctx.createRadialGradient(
+    x - radius * 0.35,
+    y - radius * 0.42,
+    radius * 0.14,
+    x,
+    y,
+    radius
+  );
+  body.addColorStop(0, accent);
+  body.addColorStop(1, color);
+  return body;
+}
+
+function drawHighlight(radius, alpha = 0.22, x = 0, y = 0) {
+  ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+  ctx.beginPath();
+  ctx.arc(x - radius * 0.32, y - radius * 0.28, radius * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawLeaf(leafColor, x, y, rx, ry, rotation) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+  ctx.fillStyle = leafColor;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStem(width, fromX, fromY, toX, toY) {
+  ctx.strokeStyle = "#6e4b25";
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(fromX, fromY);
+  ctx.quadraticCurveTo((fromX + toX) / 2, toY + (fromY - toY) * 0.3, toX, toY);
+  ctx.stroke();
+}
+
+function drawOutline(pathBuilder, color = "rgba(155, 98, 16, 0.55)", width = 2.5) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  pathBuilder();
+  ctx.stroke();
+}
+
+function drawCuteFace(radius, x = 0, y = 0, scale = 1) {
+  const eyeY = y - radius * 0.02 * scale;
+  const eyeOffsetX = radius * 0.2 * scale;
+  const eyeR = Math.max(1.4, radius * 0.06 * scale);
+  const mouthY = y + radius * 0.16 * scale;
+  const mouthW = radius * 0.18 * scale;
+
+  ctx.fillStyle = "#5a351b";
+  ctx.beginPath();
+  ctx.arc(x - eyeOffsetX, eyeY, eyeR, 0, Math.PI * 2);
+  ctx.arc(x + eyeOffsetX, eyeY, eyeR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#8b4f26";
+  ctx.lineWidth = Math.max(1.2, radius * 0.03 * scale);
+  ctx.beginPath();
+  ctx.moveTo(x - mouthW, mouthY);
+  ctx.quadraticCurveTo(x, mouthY + radius * 0.12 * scale, x + mouthW, mouthY);
+  ctx.stroke();
+}
+
+function drawCherry(info) {
+  const r = info.radius;
+  ctx.fillStyle = createFruitGradient(r, info.accent, info.color);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  drawOutline(() => {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  }, "rgba(146, 34, 34, 0.45)", Math.max(1.6, r * 0.07));
+  drawStem(Math.max(2, r * 0.08), 0, -r * 0.2, -r * 0.04, -r * 1.02);
+  drawLeaf(info.leaf, r * 0.22, -r * 0.86, r * 0.22, r * 0.12, -0.38);
+  drawHighlight(r, 0.24);
+  drawCuteFace(r, 0, r * 0.08, 0.84);
+}
+
+function drawStrawberry(info) {
+  const r = info.radius;
+  ctx.fillStyle = createFruitGradient(r, info.accent, info.color);
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.78);
+  ctx.bezierCurveTo(r * 0.82, -r * 0.66, r * 0.9, r * 0.1, r * 0.34, r * 0.84);
+  ctx.quadraticCurveTo(0, r * 1.08, -r * 0.34, r * 0.84);
+  ctx.bezierCurveTo(-r * 0.9, r * 0.1, -r * 0.82, -r * 0.66, 0, -r * 0.78);
+  ctx.fill();
+  drawOutline(() => {
+    ctx.moveTo(0, -r * 0.78);
+    ctx.bezierCurveTo(r * 0.82, -r * 0.66, r * 0.9, r * 0.1, r * 0.34, r * 0.84);
+    ctx.quadraticCurveTo(0, r * 1.08, -r * 0.34, r * 0.84);
+    ctx.bezierCurveTo(-r * 0.9, r * 0.1, -r * 0.82, -r * 0.66, 0, -r * 0.78);
+  }, "rgba(175, 47, 52, 0.5)", Math.max(1.8, r * 0.055));
+
+  for (let row = -2; row <= 2; row += 1) {
+    for (let col = -2; col <= 2; col += 1) {
+      const sx = col * r * 0.22 + (Math.abs(row) % 2) * r * 0.08;
+      const sy = row * r * 0.2 + r * 0.12;
+      if (Math.abs(sx) < (r * 0.56 - Math.max(0, sy) * 0.28) && sy < r * 0.72) {
+        ctx.fillStyle = "#ffd86a";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, r * 0.05, r * 0.08, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  for (let i = 0; i < 5; i += 1) {
+    drawLeaf(info.leaf, Math.cos((i / 5) * Math.PI * 2 - Math.PI / 2) * r * 0.16, -r * 0.9, r * 0.2, r * 0.1, (i / 5) * Math.PI * 2);
+  }
+  drawStem(Math.max(2, r * 0.07), 0, -r * 0.58, 0, -r * 1.04);
+  drawHighlight(r, 0.18, 0, -r * 0.04);
+  drawCuteFace(r, 0, r * 0.2, 0.85);
+}
+
+function drawGrapes(info) {
+  const r = info.radius;
+  const grapeR = r * 0.34;
+  const grapes = [
+    [0, -r * 0.4],
+    [-r * 0.26, -r * 0.08],
+    [r * 0.26, -r * 0.08],
+    [-r * 0.14, r * 0.24],
+    [r * 0.14, r * 0.24],
+  ];
+
+  drawLeaf(info.leaf, r * 0.18, -r * 0.8, r * 0.26, r * 0.14, -0.3);
+  drawStem(Math.max(2, r * 0.08), 0, -r * 0.44, -r * 0.08, -r * 0.96);
+
+  grapes.forEach(([x, y]) => {
+    ctx.fillStyle = createFruitGradient(grapeR, info.accent, info.color, x, y);
+    ctx.beginPath();
+    ctx.arc(x, y, grapeR, 0, Math.PI * 2);
+    ctx.fill();
+    drawOutline(() => {
+      ctx.arc(x, y, grapeR, 0, Math.PI * 2);
+    }, "rgba(89, 47, 153, 0.45)", Math.max(1.3, r * 0.045));
+    drawHighlight(grapeR, 0.2, x, y);
+  });
+  drawCuteFace(grapeR, 0, r * 0.24, 0.85);
+}
+
+function drawOrange(info) {
+  const r = info.radius;
+  ctx.fillStyle = createFruitGradient(r, info.accent, info.color);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  drawOutline(() => {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  }, "rgba(198, 110, 28, 0.5)", Math.max(1.8, r * 0.05));
+
+  ctx.strokeStyle = "rgba(255, 236, 178, 0.42)";
+  ctx.lineWidth = Math.max(2, r * 0.05);
+  for (let i = 0; i < 6; i += 1) {
+    const angle = (Math.PI * 2 * i) / 6 + 0.15;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle) * r * 0.92, Math.sin(angle) * r * 0.92);
+    ctx.stroke();
+  }
+
+  drawLeaf(info.leaf, r * 0.16, -r * 0.82, r * 0.24, r * 0.12, -0.35);
+  drawStem(Math.max(2, r * 0.06), 0, -r * 0.12, 0, -r * 0.84);
+  drawHighlight(r, 0.2);
+  drawCuteFace(r, 0, r * 0.08, 0.88);
+}
+
+function drawApple(info) {
+  const r = info.radius;
+  ctx.fillStyle = createFruitGradient(r, info.accent, info.color);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  drawOutline(() => {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  }, "rgba(158, 33, 33, 0.5)", Math.max(1.8, r * 0.05));
+
+  ctx.fillStyle = "rgba(120, 20, 20, 0.18)";
+  ctx.beginPath();
+  ctx.arc(0, -r * 0.76, r * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawLeaf(info.leaf, r * 0.26, -r * 0.88, r * 0.24, r * 0.13, -0.42);
+  drawStem(Math.max(2, r * 0.08), 0, -r * 0.6, r * 0.02, -r * 1.02);
+  drawHighlight(r, 0.22);
+  drawCuteFace(r, 0, r * 0.14, 0.92);
+}
+
+function drawPear(info, fruitId) {
+  const r = info.radius;
+  ctx.fillStyle = createFruitGradient(r, info.accent, info.color);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  drawOutline(() => {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  }, "rgba(160, 137, 40, 0.48)", Math.max(1.8, r * 0.05));
+
+  for (let i = 0; i < 10; i += 1) {
+    const angle = fruitId * 0.71 + i * 1.91;
+    const distance = r * (0.16 + (i % 4) * 0.13);
+    const px = Math.cos(angle) * distance * 0.7;
+    const py = Math.sin(angle * 1.3) * distance * 0.9 + r * 0.05;
+    ctx.fillStyle = "rgba(132, 104, 34, 0.18)";
+    ctx.beginPath();
+    ctx.arc(px, py, r * 0.03, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawLeaf(info.leaf, r * 0.24, -r * 0.98, r * 0.25, r * 0.12, -0.25);
+  drawStem(Math.max(2, r * 0.07), 0, -r * 0.7, 0, -r * 1.1);
+  drawHighlight(r, 0.18);
+  drawCuteFace(r, 0, r * 0.2, 0.9);
+}
+
+function drawPeach(info) {
+  const r = info.radius;
+  ctx.fillStyle = createFruitGradient(r, info.accent, info.color);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  drawOutline(() => {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  }, "rgba(202, 130, 61, 0.44)", Math.max(1.8, r * 0.048));
+
+  ctx.strokeStyle = "rgba(220, 118, 88, 0.35)";
+  ctx.lineWidth = Math.max(2, r * 0.05);
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.74);
+  ctx.bezierCurveTo(-r * 0.05, -r * 0.2, -r * 0.04, r * 0.44, 0, r * 0.88);
+  ctx.stroke();
+
+  drawLeaf(info.leaf, r * 0.22, -r * 0.92, r * 0.28, r * 0.12, -0.48);
+  drawStem(Math.max(2, r * 0.07), 0, -r * 0.64, 0, -r * 1.02);
+  drawHighlight(r, 0.22);
+  drawCuteFace(r, 0, r * 0.12, 0.9);
+}
+
+function drawMelon(info) {
+  const r = info.radius;
+  ctx.fillStyle = createFruitGradient(r, info.accent, info.color);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  drawOutline(() => {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  }, "rgba(186, 160, 32, 0.46)", Math.max(2.2, r * 0.045));
+
+  ctx.strokeStyle = "rgba(222, 249, 182, 0.36)";
+  ctx.lineWidth = Math.max(2, r * 0.04);
+  for (let i = -3; i <= 3; i += 1) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (0.28 + Math.abs(i) * 0.14), Math.PI * 0.9, Math.PI * 2.1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (0.28 + Math.abs(i) * 0.14), -Math.PI * 0.1, Math.PI * 1.1);
+    ctx.stroke();
+  }
+
+  drawLeaf(info.leaf, r * 0.14, -r * 0.92, r * 0.24, r * 0.12, -0.36);
+  drawStem(Math.max(2, r * 0.06), 0, -r * 0.14, 0, -r * 0.88);
+  drawHighlight(r, 0.16);
+  drawCuteFace(r, 0, r * 0.08, 0.85);
+}
+
+function drawWatermelon(info) {
+  const r = info.radius;
+  ctx.fillStyle = createFruitGradient(r, info.accent, info.color);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  drawOutline(() => {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+  }, "rgba(45, 121, 41, 0.52)", Math.max(2.4, r * 0.042));
+
+  ctx.strokeStyle = "rgba(25, 102, 32, 0.34)";
+  ctx.lineWidth = Math.max(3, r * 0.07);
+  for (let i = -2; i <= 2; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(i * r * 0.18, -r * 0.9);
+    ctx.bezierCurveTo(i * r * 0.28, -r * 0.36, i * r * 0.06, r * 0.3, i * r * 0.18, r * 0.9);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "rgba(172, 240, 148, 0.26)";
+  ctx.lineWidth = Math.max(2, r * 0.03);
+  for (let i = -2; i <= 2; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(i * r * 0.18 + r * 0.04, -r * 0.86);
+    ctx.bezierCurveTo(i * r * 0.26, -r * 0.3, i * r * 0.1, r * 0.34, i * r * 0.2, r * 0.82);
+    ctx.stroke();
+  }
+
+  drawStem(Math.max(2, r * 0.06), 0, -r * 0.1, 0, -r * 0.72);
+  drawHighlight(r, 0.14);
+  drawCuteFace(r, 0, r * 0.08, 0.8);
+}
+
 function drawFruit(fruit) {
   const info = FRUITS[fruit.level];
   ctx.save();
   ctx.translate(fruit.x, fruit.y);
   ctx.rotate(fruit.rotation);
 
-  const body = ctx.createRadialGradient(
-    -info.radius * 0.35,
-    -info.radius * 0.4,
-    info.radius * 0.15,
-    0,
-    0,
-    info.radius
-  );
-  body.addColorStop(0, info.accent);
-  body.addColorStop(1, info.color);
-
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.arc(0, 0, info.radius, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "rgba(255,255,255,0.22)";
-  ctx.beginPath();
-  ctx.arc(-info.radius * 0.32, -info.radius * 0.28, info.radius * 0.24, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "rgba(0,0,0,0.08)";
-  ctx.beginPath();
-  ctx.arc(info.radius * 0.1, info.radius * 0.12, info.radius * 0.75, 0.1, Math.PI * 1.2);
-  ctx.fill();
-
-  ctx.rotate(-fruit.rotation * 1.2);
-  ctx.fillStyle = info.leaf;
-  ctx.beginPath();
-  ctx.ellipse(info.radius * 0.12, -info.radius * 0.85, info.radius * 0.22, info.radius * 0.12, -0.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "#6e4b25";
-  ctx.lineWidth = Math.max(2, info.radius * 0.08);
-  ctx.beginPath();
-  ctx.moveTo(0, -info.radius * 0.14);
-  ctx.lineTo(0, -info.radius * 0.9);
-  ctx.stroke();
+  switch (fruit.level) {
+    case 0:
+      drawCherry(info);
+      break;
+    case 1:
+      drawStrawberry(info);
+      break;
+    case 2:
+      drawGrapes(info);
+      break;
+    case 3:
+      drawOrange(info);
+      break;
+    case 4:
+      drawApple(info);
+      break;
+    case 5:
+      drawPear(info, fruit.id);
+      break;
+    case 6:
+      drawPeach(info);
+      break;
+    case 7:
+      drawMelon(info);
+      break;
+    default:
+      drawWatermelon(info);
+      break;
+  }
 
   ctx.restore();
 }
